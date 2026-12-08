@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plandroid — Console OS</title>
+  <style>
+    :root {
+      --bg-deep: #050811;
+      --accent: #00d2ff;
+      --accent-2: #4f46e5;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --glass: rgba(15, 23, 42, 0.66);
+      --border: rgba(255, 255, 255, 0.16);
+      --anim-speed: 0.28s;
+    }
+    body.no-anim { --anim-speed: 0.01s; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+    .backdrop {
+      position: absolute;
+      inset: 0;
+      transition: background var(--anim-speed) ease;
+      z-index: 0;
+    }
+    .backdrop::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 75% 25%, rgba(0, 210, 255, 0.15) 0%, rgba(5, 8, 17, 0.92) 72%),
+        linear-gradient(to top, #050811 12%, transparent 65%);
+    }
+    .shell {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 48px 36px;
+    }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .brand-group { display: flex; align-items: center; gap: 30px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center;
+      box-shadow: 0 0 22px rgba(0, 210, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .brand-title { font-size: 21px; font-weight: 800; letter-spacing: 1.4px; line-height: 1.05; }
+    .brand-sub { font-size: 11px; letter-spacing: 2.2px; color: #7dd3fc; font-weight: 600; }
+    .tabs { display: flex; gap: 22px; align-items: center; }
+    .tab {
+      font-size: 19px; font-weight: 500; color: var(--text-muted);
+      cursor: pointer; padding-bottom: 6px; border-bottom: 3px solid transparent;
+    }
+    .tab.active { color: #ffffff; font-weight: 700; border-bottom-color: var(--accent); }
+    .status-bar { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    .pill {
+      background: var(--glass); border: 1px solid var(--border);
+      padding: 7px 14px; border-radius: 999px; font-size: 14px;
+      color: #e2e8f0; cursor: pointer;
+    }
+    .pill.connected { border-color: rgba(0, 210, 255, 0.7); color: #7dd3fc; }
+    .section-caption {
+      margin-top: 10px; font-size: 13px; text-transform: uppercase;
+      letter-spacing: 1.8px; color: #94a3b8; font-weight: 600;
+    }
+    .carousel-wrap { margin-top: 8px; overflow: hidden; padding: 12px 4px 16px; }
+    .carousel {
+      display: flex; gap: 18px; align-items: flex-start;
+      transition: transform var(--anim-speed) cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tile-col {
+      display: flex; flex-direction: column; align-items: center;
+      width: 142px; flex-shrink: 0; transition: width var(--anim-speed) ease;
+    }
+    .tile-col.active { width: 216px; }
+    .tile {
+      width: 142px; height: 142px; border-radius: 24px;
+      position: relative; overflow: hidden; background: #1e293b;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      transition: width var(--anim-speed) ease, height var(--anim-speed) ease, border-color 0.2s;
+      cursor: pointer; display: flex; flex-direction: column;
+      justify-content: space-between; padding: 12px;
+    }
+    .tile-col.active .tile {
+      width: 216px; height: 216px; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 4px rgba(0, 210, 255, 0.3), 0 18px 40px rgba(0, 0, 0, 0.75);
+    }
+    .tile-icon {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; opacity: 0.92; z-index: 0;
+    }
+    .tile-platform {
+      position: relative; z-index: 1; align-self: flex-start;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+      background: rgba(5, 8, 17, 0.72); color: #e2e8f0;
+      padding: 4px 9px; border-radius: 8px;
+    }
+    .tile-caption {
+      margin-top: 10px; font-size: 14px; font-weight: 600;
+      color: var(--text-muted); text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;
+    }
+    .tile-col.active .tile-caption { color: #ffffff; font-size: 16px; font-weight: 700; }
+    .hero { max-width: 740px; margin-top: auto; }
+    .hero-tag { font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--accent); margin-bottom: 6px; font-weight: 700; }
+    .hero-title { font-size: 44px; font-weight: 800; line-height: 1.08; margin-bottom: 10px; }
+    .hero-desc { font-size: 16px; color: #cbd5e1; line-height: 1.4; margin-bottom: 20px; }
+    .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .btn-play {
+      background: #ffffff; color: #060913; border: none;
+      border-radius: 999px; padding: 14px 38px; font-size: 18px;
+      font-weight: 700; cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--glass); color: #e2e8f0; border: 1px solid var(--border);
+      border-radius: 999px; padding: 13px 20px; font-size: 14px; cursor: pointer;
+    }
+    .hints {
+      margin-top: 18px; display: flex; gap: 20px; font-size: 13px;
+      color: var(--text-muted); flex-wrap: wrap;
+    }
+    .hints span strong {
+      color: #f8fafc; background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px; border-radius: 6px; margin-right: 6px;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 7, 15, 0.86);
+      z-index: 20; display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 540px; background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 22px; padding: 24px;
+    }
+    .modal-title { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+    .modal-sub { color: var(--text-muted); font-size: 13px; margin-bottom: 16px; }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); gap: 14px;
+    }
+    .btn-opt {
+      background: rgba(255, 255, 255, 0.12); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px;
+      padding: 8px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-opt.accent { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: none; }
+    .field {
+      width: 100%; padding: 11px 14px; margin-bottom: 12px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2); background: #1e293b;
+      color: #ffffff; font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" id="backdrop"></div>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M6 5h7.5a4.5 4.5 0 0 1 0 9H9v5H6V5zm3 3v3h4.5a1.5 1.5 0 0 0 0-3H9z" fill="#ffffff"/>
+              <circle cx="17.5" cy="17.5" r="2.5" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">PLANDROID</div>
+            <div class="brand-sub" id="bridgeMode">CONSOLE SHELL</div>
+          </div>
+        </div>
+        <nav class="tabs">
+          <div class="tab active" data-tab="games">Игры</div>
+          <div class="tab" data-tab="apps">Приложения</div>
+        </nav>
+      </div>
+      <div class="status-bar">
+        <div class="pill" id="gamepadStatus">Геймпад: нет</div>
+        <div class="pill" id="btnAddCustom">+ Добавить</div>
+        <div class="pill" id="btnOpenSettings">Настройки</div>
+        <div id="clock" style="font-weight: 700; color: #f8fafc;">00:00</div>
+      </div>
+    </header>
+
+    <div>
+      <div class="section-caption" id="sectionCaption">Библиотека игр • Plandroid</div>
+      <div class="carousel-wrap">
+        <div class="carousel" id="carousel"></div>
+      </div>
+    </div>
+
+    <section class="hero">
+      <div class="hero-tag" id="heroTag">PLANDROID</div>
+      <h1 class="hero-title" id="heroTitle">Загрузка...</h1>
+      <p class="hero-desc" id="heroDesc"></p>
+      <div class="actions">
+        <button class="btn-play" id="btnPlay">Запустить</button>
+        <button class="btn-secondary" id="btnPinToggle">В раздел «Игры»</button>
+        <button class="btn-secondary" id="btnDetails">Пакет: —</button>
+      </div>
+      <div class="hints">
+        <span><strong>← / →</strong>Выбор</span>
+        <span><strong>OK / Enter / A</strong>Запустить</span>
+        <span><strong>Tab / L1-R1</strong>Раздел</span>
+        <span><strong>Назад / Esc / B</strong>Настройки</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-title">Настройки Plandroid</div>
+      <div class="modal-sub">Управление оболочкой и системными параметрами приставки</div>
+      <div class="setting-row">
+        <div>
+          <div style="font-weight: 600;">Звуки навигации</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Отклик при переключении карточек</div>
+        </div>
+        <button class="btn-opt" id="optSound">ВКЛ</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div style="font-weight: 600;">Анимации интерфейса</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Плавное масштабирование плиток</div>
+        </div>
+        <button class="btn-opt" id="optAnim">ВКЛ</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div style="font-weight: 600;">Подключить Bluetooth-геймпад</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Откроет Bluetooth Android, затем жми «Назад»</div>
+        </div>
+        <button class="btn-opt accent" id="optBluetooth">Bluetooth</button>
+      </div>
+      <div class="setting-row" style="border-bottom: none;">
+        <div>
+          <div style="font-weight: 600;">Все настройки Android</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Wi-Fi, экран, приложения, выбор рабочего стола</div>
+        </div>
+        <button class="btn-opt" id="optAllSettings">Открыть</button>
+      </div>
+      <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
+        <button class="btn-opt" id="btnCloseSettings">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="addModal">
+    <div class="modal-card">
+      <div class="modal-title">Добавить игру в Plandroid</div>
+      <div class="modal-sub">Укажи название и имя пакета Android (например: com.mojang.minecraftpe)</div>
+      <input class="field" id="customTitle" placeholder="Название (например: Minecraft)" />
+      <input class="field" id="customPkg" placeholder="Пакет (например: com.mojang.minecraftpe)" />
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button class="btn-opt" id="btnCancelAdd">Отмена</button>
+        <button class="btn-opt accent" id="btnSaveAdd">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_APPS = [
+      { title: "Minecraft", pkg: "com.mojang.minecraftpe", isGame: true, badge: "GAME", tag: "PLANDROID • GAME", desc: "Пакет: com.mojang.minecraftpe", tileBg: "linear-gradient(135deg, #22c55e, #15803d)", backdropBg: "radial-gradient(circle at 72% 30%, #22c55e 0%, #050811 72%)" },
+      { title: "GTA: San Andreas", pkg: "com.rockstargames.gtasa", isGame: true, badge: "GAME", tag: "PLANDROID • GAME", desc: "Пакет: com.rockstargames.gtasa", tileBg: "linear-gradient(135deg, #f59e0b, #b45309)", backdropBg: "radial-gradient(circle at 72% 30%, #f59e0b 0%, #050811 72%)" },
+      { title: "Beach Buggy Racing 2", pkg: "com.vectorunit.cobalt.googleplay", isGame: true, badge: "GAME", tag: "PLANDROID • GAME", desc: "Пакет: com.vectorunit.cobalt.googleplay", tileBg: "linear-gradient(135deg, #06b6d4, #0369a1)", backdropBg: "radial-gradient(circle at 72% 30%, #06b6d4 0%, #050811 72%)" },
+      { title: "YouTube TV", pkg: "com.google.android.youtube.tv", isGame: false, badge: "APP", tag: "PLANDROID • MEDIA", desc: "Пакет: com.google.android.youtube.tv", tileBg: "linear-gradient(135deg, #dc2626, #991b1b)", backdropBg: "radial-gradient(circle at 72% 30%, #dc2626 0%, #050811 72%)" },
+      { title: "Настройки Android", pkg: "com.android.settings", isGame: false, badge: "SYS", tag: "PLANDROID • SYSTEM", desc: "Пакет: com.android.settings", tileBg: "linear-gradient(135deg, #64748b, #334155)", backdropBg: "radial-gradient(circle at 72% 30%, #64748b 0%, #050811 72%)" }
+    ];
+
+    const hasNativeBridge = Boolean(window.AndroidLauncher && typeof window.AndroidLauncher.getInstalledApps === "function");
+    document.getElementById("bridgeMode").textContent = hasNativeBridge ? "NATIVE ANDROID MODE" : "WEB / INTENT MODE";
+
+    let allApps = [];
+    if (hasNativeBridge) {
+      try {
+        allApps = JSON.parse(window.AndroidLauncher.getInstalledApps()) || [];
+      } catch (_) {}
+    }
+    if (!allApps.length) allApps = [...FALLBACK_APPS];
+
+    try {
+      const customList = JSON.parse(localStorage.getItem("plandroid_custom_apps") || "[]");
+      customList.forEach((c) => {
+        if (!allApps.some((a) => a.pkg === c.pkg)) allApps.unshift(c);
+      });
+    } catch (_) {}
+
+    let pinnedGames = new Set(JSON.parse(localStorage.getItem("plandroid_pinned_games") || "[]"));
+
+    const settings = {
+      sound: localStorage.getItem("plandroid_sound") !== "0",
+      animations: localStorage.getItem("plandroid_anim") !== "0"
+    };
+
+    let currentTab = "games";
+    let selectedIndex = 0;
+    let audioCtx = null;
+
+    function getFilteredItems() {
+      if (currentTab === "games") {
+        const games = allApps.filter((a) => a.isGame || pinnedGames.has(a.pkg));
+        return games.length ? games : allApps;
+      }
+      return allApps;
+    }
+
+    function playTone(type) {
+      if (!settings.sound) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        osc.type = type === "launch" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(type === "launch" ? 440 : 540, now);
+        osc.frequency.exponentialRampToValueAtTime(type === "launch" ? 880 : 340, now + 0.08);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.1);
+      } catch (_) {}
+    }
+
+    const carouselEl = document.getElementById("carousel");
+    const backdropEl = document.getElementById("backdrop");
+    const settingsModalEl = document.getElementById("settingsModal");
+    const addModalEl = document.getElementById("addModal");
+
+    function applySettingsUI() {
+      document.body.classList.toggle("no-anim", !settings.animations);
+      document.getElementById("optSound").textContent = settings.sound ? "ВКЛ" : "ВЫКЛ";
+      document.getElementById("optAnim").textContent = settings.animations ? "ВКЛ" : "ВЫКЛ";
+      localStorage.setItem("plandroid_sound", settings.sound ? "1" : "0");
+      localStorage.setItem("plandroid_anim", settings.animations ? "1" : "0");
+    }
+
+    function renderCarousel() {
+      const items = getFilteredItems();
+      if (selectedIndex >= items.length) selectedIndex = Math.max(0, items.length - 1);
+
+      document.getElementById("sectionCaption").textContent =
+        currentTab === "games"
+          ? `Библиотека игр • Plandroid (${items.length})`
+          : `Все установленные приложения • Plandroid (${items.length})`;
+
+      carouselEl.innerHTML = items.map((item, idx) => {
+        const isActive = idx === selectedIndex;
+        const iconHtml = item.icon ? `<img class="tile-icon" src="${item.icon}" alt="" />` : "";
+        return `
+          <div class="tile-col ${isActive ? "active" : ""}" data-index="${idx}">
+            <div class="tile" style="background: ${item.tileBg || "linear-gradient(135deg, #0ea5e9, #4338ca)"};">
+              ${iconHtml}
+              <div class="tile-platform">${item.badge || "APP"}</div>
+            </div>
+            <div class="tile-caption">${item.title}</div>
+          </div>
+        `;
+      }).join("");
+
+      carouselEl.querySelectorAll(".tile-col").forEach((col) => {
+        col.onclick = () => {
+          const idx = Number(col.dataset.index);
+          if (idx === selectedIndex) launchSelected();
+          else {
+            selectedIndex = idx;
+            playTone("move");
+            renderCarousel();
+          }
+        };
+      });
+
+      const offset = Math.max(0, (selectedIndex - 1) * 160);
+      carouselEl.style.transform = `translateX(-${offset}px)`;
+
+      const current = items[selectedIndex];
+      if (current) {
+        backdropEl.style.background = current.backdropBg || "radial-gradient(circle at 72% 30%, #0ea5e9 0%, #050811 72%)";
+        document.getElementById("heroTag").textContent = current.tag || "PLANDROID";
+        document.getElementById("heroTitle").textContent = current.title;
+        document.getElementById("heroDesc").textContent = current.desc || `Пакет: ${current.pkg}`;
+        document.getElementById("btnDetails").textContent = `Пакет: ${current.pkg}`;
+        const isPinned = pinnedGames.has(current.pkg) || current.isGame;
+        document.getElementById("btnPinToggle").textContent = isPinned ? "В играх ✓" : "+ В раздел «Игры»";
+      }
+    }
+
+    function moveSelection(delta) {
+      if (settingsModalEl.classList.contains("show") || addModalEl.classList.contains("show")) return;
+      const items = getFilteredItems();
+      const next = Math.max(0, Math.min(items.length - 1, selectedIndex + delta));
+      if (next !== selectedIndex) {
+        selectedIndex = next;
+        playTone("move");
+        renderCarousel();
+      }
+    }
+
+    function switchTab(tabName) {
+      if (currentTab === tabName) return;
+      currentTab = tabName;
+      selectedIndex = 0;
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
+      playTone("move");
+      renderCarousel();
+    }
+
+    function launchSelected() {
+      const item = getFilteredItems()[selectedIndex];
+      if (!item) return;
+      playTone("launch");
+
+      if (window.AndroidLauncher && typeof window.AndroidLauncher.launchPackage === "function") {
+        window.AndroidLauncher.launchPackage(item.pkg);
+        return;
+      }
+
+      window.location.href = `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${item.pkg};end`;
+    }
+
+    function openAndroidIntent(actionName) {
+      if (window.AndroidLauncher && typeof window.AndroidLauncher.openSettingsAction === "function") {
+        window.AndroidLauncher.openSettingsAction(actionName);
+        return;
+      }
+      window.location.href = `intent:#Intent;action=${actionName};end`;
+    }
+
+    function closeAllModals() {
+      settingsModalEl.classList.remove("show");
+      addModalEl.classList.remove("show");
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const code = e.keyCode || e.which;
+      if (addModalEl.classList.contains("show")) {
+        if (e.key === "Escape" || code === 4) closeAllModals();
+        return;
+      }
+      if (e.key === "ArrowRight" || code === 22) moveSelection(1);
+      else if (e.key === "ArrowLeft" || code === 21) moveSelection(-1);
+      else if (e.key === "Enter" || e.key === " " || code === 23 || code === 66) {
+        if (!settingsModalEl.classList.contains("show")) launchSelected();
+      } else if (e.key === "Escape" || e.key === "Backspace" || code === 4 || code === 82) {
+        if (settingsModalEl.classList.contains("show")) closeAllModals();
+        else settingsModalEl.classList.add("show");
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        switchTab(currentTab === "games" ? "apps" : "games");
+      }
+    });
+
+    document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => switchTab(t.dataset.tab)));
+    document.getElementById("btnPlay").onclick = launchSelected;
+    document.getElementById("btnOpenSettings").onclick = () => settingsModalEl.classList.add("show");
+    document.getElementById("btnCloseSettings").onclick = closeAllModals;
+    document.getElementById("optSound").onclick = () => { settings.sound = !settings.sound; applySettingsUI(); };
+    document.getElementById("optAnim").onclick = () => { settings.animations = !settings.animations; applySettingsUI(); };
+    document.getElementById("optBluetooth").onclick = () => openAndroidIntent("android.settings.BLUETOOTH_SETTINGS");
+    document.getElementById("optAllSettings").onclick = () => openAndroidIntent("android.settings.SETTINGS");
+
+    document.getElementById("btnPinToggle").onclick = () => {
+      const item = getFilteredItems()[selectedIndex];
+      if (!item) return;
+      if (pinnedGames.has(item.pkg)) pinnedGames.delete(item.pkg);
+      else pinnedGames.add(item.pkg);
+      localStorage.setItem("plandroid_pinned_games", JSON.stringify([...pinnedGames]));
+      renderCarousel();
+    };
+
+    document.getElementById("btnAddCustom").onclick = () => {
+      document.getElementById("customTitle").value = "";
+      document.getElementById("customPkg").value = "";
+      addModalEl.classList.add("show");
+    };
+    document.getElementById("btnCancelAdd").onclick = closeAllModals;
+    document.getElementById("btnSaveAdd").onclick = () => {
+      const title = document.getElementById("customTitle").value.trim();
+      const pkg = document.getElementById("customPkg").value.trim();
+      if (!title || !pkg) return;
+      const newItem = {
+        title,
+        pkg,
+        isGame: true,
+        badge: "GAME",
+        tag: "PLANDROID • ДОБАВЛЕНО ВРУЧНУЮ",
+        desc: `Пакет: ${pkg}`,
+        tileBg: "linear-gradient(135deg, #00d2ff, #4f46e5)",
+        backdropBg: "radial-gradient(circle at 72% 30%, #00d2ff 0%, #050811 72%)"
+      };
+      allApps.unshift(newItem);
+      const customList = JSON.parse(localStorage.getItem("plandroid_custom_apps") || "[]");
+      customList.unshift(newItem);
+      localStorage.setItem("plandroid_custom_apps", JSON.stringify(customList));
+      closeAllModals();
+      currentTab = "games";
+      selectedIndex = 0;
+      renderCarousel();
+    };
+
+    let lastGp = 0;
+    const gpStatusEl = document.getElementById("gamepadStatus");
+    window.addEventListener("gamepadconnected", (e) => {
+      gpStatusEl.textContent = `Геймпад: ${e.gamepad.id.slice(0, 18)}`;
+      gpStatusEl.classList.add("connected");
+    });
+    window.addEventListener("gamepaddisconnected", () => {
+      gpStatusEl.textContent = "Геймпад: нет";
+      gpStatusEl.classList.remove("connected");
+    });
+
+    function pollGamepad(ts) {
+      const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[0];
+      if (gp && ts - lastGp > 190) {
+        const ax = gp.axes[0] || 0;
+        if (gp.buttons[15]?.pressed || ax > 0.6) { moveSelection(1); lastGp = ts; }
+        else if (gp.buttons[14]?.pressed || ax < -0.6) { moveSelection(-1); lastGp = ts; }
+        else if (gp.buttons[0]?.pressed) {
+          if (!settingsModalEl.classList.contains("show") && !addModalEl.classList.contains("show")) launchSelected();
+          lastGp = ts;
+        } else if (gp.buttons[1]?.pressed) { closeAllModals(); lastGp = ts; }
+        else if (gp.buttons[4]?.pressed) { switchTab("games"); lastGp = ts; }
+        else if (gp.buttons[5]?.pressed) { switchTab("apps"); lastGp = ts; }
+      }
+      requestAnimationFrame(pollGamepad);
+    }
+    requestAnimationFrame(pollGamepad);
+
+    function updateClock() {
+      const d = new Date();
+      document.getElementById("clock").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    applySettingsUI();
+    renderCarousel();
+  </script>
+</body>
+</html>
